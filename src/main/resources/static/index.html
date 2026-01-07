@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Agnes'i Gru'ya Ulaştırma Oyunu</title>
+    <style>
+        :root { --bg: #dad7cd; --panel: #a3b18a; --btn: #588157; --text: #344e41; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+
+        /* BAŞLIK TASARIMI */
+        h1 {
+            margin-bottom: 10px;
+            font-size: 2.2rem;
+            text-transform: uppercase;
+            border-bottom: 4px solid var(--text);
+            letter-spacing: 2px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .panel { background: var(--panel); padding: 15px; border-radius: 15px; margin-bottom: 15px; border: 2px solid var(--text); text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+
+        button { background: var(--btn); color: white; padding: 10px 20px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1rem; margin: 5px; transition: 0.2s; }
+        button:hover { transform: scale(1.05); background: #3a5a40; }
+        input { padding: 10px; border-radius: 5px; border: none; text-align: center; font-weight: bold; }
+
+        /* BİLGİ KUTUCUĞU (LEGEND) */
+        .legend-panel {
+            background: #fff;
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+            border: 3px solid var(--text);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+        }
+        .legend-item { display: flex; align-items: center; font-weight: bold; font-size: 0.9rem; color: #333; }
+
+        .legend-icon {
+            width: 32px;
+            height: 32px;
+            margin-right: 8px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            object-fit: cover;
+            background-color: #eee;
+        }
+
+        /* TABLO & CANVAS */
+        table { width: 100%; border-collapse: collapse; background: white; margin-top: 15px; border-radius: 8px; overflow: hidden; }
+        th, td { border-bottom: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background: var(--btn); color: white; }
+        canvas { background:#fff; border:8px solid var(--text); border-radius:10px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); cursor: crosshair; }
+
+        .speed-control { margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .speed-control label { font-weight: bold; color: #fff; }
+    </style>
+</head>
+<body>
+
+<h1>AGNES'İ GRU'YA ULAŞTIRMA OYUNU</h1>
+
+<div class="legend-panel">
+    <div class="legend-item"><img src="res/baslangic.png" class="legend-icon" alt="Agnes"> Agnes</div>
+    <div class="legend-item"><img src="res/bitis.png" class="legend-icon" alt="Gru"> Gru</div>
+    <div class="legend-item"><img src="res/yol.png" class="legend-icon" onerror="this.style.background='#ecf0f1'" alt="Yol"> Yol</div>
+    <div class="legend-item"><img src="res/duvar.png" class="legend-icon" onerror="this.style.background='#2f3542'" alt="Duvar"> Engel</div>
+    <div class="legend-item"><img src="res/camur.png" class="legend-icon" alt="Çamur"> Çamur (*2)</div>
+</div>
+
+<div class="panel">
+    <label><b>Harita Boyutu:</b></label>
+    <input type="number" id="size" value="21" style="width:60px;">
+    <button onclick="newMaze()">🔄 Haritayı Kur</button>
+    <button onclick="saveMap()" style="background:#e67e22;">💾 İndir</button>
+    <label for="fileInput" style="background:#f1c40f; padding:10px 20px; border-radius:8px; cursor:pointer; font-weight:bold; color:#333; margin-left:5px;">📂 Yükle</label>
+    <input type="file" id="fileInput" accept=".json" onchange="loadMap()" style="display:none;">
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div class="panel" style="margin-top: 15px;">
+    <span>🚀 Rotayı Çiz: </span>
+    <button onclick="solve('bfs')" style="background:#3498db;">BFS</button>
+    <button onclick="solve('dijkstra')" style="background:#9b59b6;">Dijkstra</button>
+    <button onclick="solve('astar')" style="background:#f39c12;">A* (A-Star)</button>
+    <button onclick="solve('dfs')" style="background:#e74c3c;">DFS</button>
+
+    <div class="speed-control">
+        <label>🐢 Hız:</label>
+        <input type="range" id="speed" min="5" max="200" value="50">
+        <label>🐇</label>
+    </div>
+</div>
+
+<div class="panel" style="width: 80%; max-width: 800px; background:#fff;">
+    <h2 style="color: var(--text); border-bottom:1px solid #ccc; padding-bottom:10px;">📊 Yarış Sonuçları</h2>
+    <p>Tüm algoritmaları aynı anda çalıştırır ve maliyetlerini karşılaştırır.</p>
+    <button onclick="runAnalysis()" style="background: #8e44ad; width: 100%; font-size: 1.2rem; padding: 15px;">🏁 YARIŞI BAŞLAT</button>
+    <p id="analysisMsg" style="font-weight:bold; color:#2c3e50; margin-top:15px;"></p>
+    <table id="analysisTable" style="display:none;">
+        <thead><tr><th>Sıra</th><th>Algoritma</th><th>Harita</th><th>Maliyet</th></tr></thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const images = {};
+    let currentData = null;
+    let animationId = null;
+
+    ['duvar', 'yol', 'camur', 'baslangic', 'bitis', 'ayakizi'].forEach(n => {
+        images[n] = new Image(); images[n].src = `res/${n}.png`;
+    });
+
+    async function newMaze() {
+        clearAnimation();
+        let s = document.getElementById("size").value;
+        try {
+            let res = await fetch(`/api/new-maze?size=${s}`);
+            currentData = await res.json();
+            draw(currentData, false);
+        } catch(e) { console.error(e); alert("Sunucuya bağlanılamadı!"); }
+    }
+
+    async function solve(algo) {
+        if(!currentData) { alert("Önce harita oluştur!"); return; }
+        clearAnimation();
+        let res = await fetch(`/api/solve?algo=${algo}`);
+        currentData = await res.json();
+        animateSteps(currentData);
+    }
+
+    // --- ANİMASYON MOTORU (GÜNCELLENDİ: SADECE YOL) ---
+    function animateSteps(data) {
+        // Haritayı temizle ve tekrar çiz (Sarı alanlar olmadan)
+        draw(data, false);
+
+        let path = data.path || [];
+        let size = data.size;
+        let cs = Math.floor(450/size);
+
+        // Sarı alan çizme döngüsünü kaldırdık.
+        // Doğrudan ayak izlerini çizmeye başlıyoruz.
+        drawPath(path, cs);
+    }
+
+    function drawPath(path, cs) {
+        let pIndex = 0;
+        // Hız ayarını buradan alalım
+        let speedInput = document.getElementById("speed").value;
+        let delay = 205 - speedInput;
+
+        function pStep() {
+            if (pIndex < path.length) {
+                let c = path[pIndex];
+                if (images['ayakizi'].complete) {
+                    ctx.globalAlpha = 0.8;
+                    ctx.drawImage(images['ayakizi'], c.x*cs, c.y*cs, cs, cs);
+                    ctx.globalAlpha = 1.0;
+                } else {
+                    ctx.fillStyle='rgba(52, 152, 219, 0.8)';
+                    ctx.fillRect(c.x*cs+cs/4, c.y*cs+cs/4, cs/2, cs/2);
+                }
+                pIndex++;
+                animationId = setTimeout(pStep, delay);
+            }
+        }
+        pStep();
+    }
+
+    function clearAnimation() { if(animationId) clearTimeout(animationId); }
+
+    function draw(data, showPath = true) {
+        let size = data.size;
+        let cs = Math.floor(450/size);
+        canvas.width = size * cs; canvas.height = size * cs;
+
+        for(let i=0; i<size; i++) for(let j=0; j<size; j++) {
+            let c = data.grid[i][j];
+            let x = c.x*cs, y = c.y*cs;
+            if(c.isWall) drawImg('duvar', x, y, cs);
+            else if(c.cost>1) drawImg('camur', x, y, cs);
+            else drawImg('yol', x, y, cs);
+        }
+        drawImg('baslangic', 0, 0, cs);
+        drawImg('bitis', (size-1)*cs, (size-1)*cs, cs);
+
+        if(showPath && data.path) {
+            data.path.forEach(c => {
+                if(images['ayakizi'].complete) {
+                    ctx.globalAlpha = 0.6; ctx.drawImage(images['ayakizi'], c.x*cs, c.y*cs, cs, cs); ctx.globalAlpha = 1.0;
+                }
+            });
+        }
+    }
+
+    function drawImg(n, x, y, s) {
+        if(images[n].complete && images[n].naturalWidth !== 0) ctx.drawImage(images[n], x, y, s, s);
+        else { ctx.fillStyle = n==='duvar' ? '#2f3542' : '#ecf0f1'; ctx.fillRect(x, y, s, s); }
+    }
+
+    function saveMap() {
+        if(!currentData) return;
+        let blob = new Blob([JSON.stringify(currentData)], {type: "application/json"});
+        let a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "harita.json"; a.click();
+    }
+    function loadMap() {
+        let f = document.getElementById('fileInput').files[0]; if(!f) return;
+        let r = new FileReader();
+        r.onload = async function(e) {
+            clearAnimation();
+            let res = await fetch('/api/load', {method:'POST', headers:{'Content-Type':'application/json'}, body:e.target.result});
+            currentData = await res.json(); draw(currentData, false);
+        }; r.readAsText(f);
+    }
+
+    async function runAnalysis() {
+        clearAnimation();
+        let s = document.getElementById("size").value;
+        let msgBox = document.getElementById("analysisMsg");
+        msgBox.innerText = "Yarış Başladı...";
+        try {
+            let res = await fetch(`/api/analysis/run?size=${s}`);
+            let responseObj = await res.json();
+            currentData = responseObj.maze;
+            draw(currentData, true);
+
+            let data = responseObj.data;
+            msgBox.innerText = responseObj.message;
+            let tbody = document.querySelector("#analysisTable tbody");
+            tbody.innerHTML = "";
+            data.forEach((row, index) => {
+                let color = index === 0 ? "#27ae60" : (index === data.length - 1 ? "#c0392b" : "black");
+                let bg = index === 0 ? "#d5f5e3" : (index === data.length - 1 ? "#fadbd8" : "");
+                tbody.innerHTML += `<tr style="background-color:${bg}; font-weight:bold; color:${color}"><td>${index+1}</td><td>${row.algorithm}</td><td>${row.mapSize}x${row.mapSize}</td><td>${row.cost}</td></tr>`;
+            });
+            document.getElementById("analysisTable").style.display = "table";
+        } catch (e) { console.error(e); }
+    }
+    window.onload = newMaze;
+</script>
+</body>
+</html>
